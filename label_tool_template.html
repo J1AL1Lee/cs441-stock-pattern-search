@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Test B – blind similarity labelling</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 900px; margin: 24px auto; padding: 0 16px; color: #222; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  .rules { background: #f6f6f6; border-radius: 8px; padding: 10px 16px; font-size: 14px; line-height: 1.5; }
+  .bar { display: flex; gap: 12px; align-items: center; margin: 14px 0; flex-wrap: wrap; }
+  button { font-size: 15px; padding: 8px 16px; border-radius: 6px; border: 1px solid #888; background: #fff; cursor: pointer; }
+  button.yes { background: #2e7d32; color: #fff; border-color: #2e7d32; }
+  button.no { background: #c62828; color: #fff; border-color: #c62828; }
+  #chart { border: 1px solid #ddd; border-radius: 8px; width: 100%; }
+  .muted { color: #666; font-size: 13px; }
+  .lab { font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Test B — Are these two price charts similar?</h1>
+<div class="rules">
+  <b>Labelling rules (fixed before labelling):</b> answer <b>Similar</b> only if all three hold —
+  (1) the overall direction of the move is the same;
+  (2) the main peaks/troughs happen at roughly the same place (within about 1/10 of the window);
+  (3) the sizes of the main moves are comparable (not more than about 2× different).
+  Ignore small day-to-day wiggles. Otherwise answer <b>Not similar</b>.
+  Both lines start at 1.0 (price / first-day price). Stock names, dates and the method are hidden.
+  <br><span class="muted">Keys: <b>Y</b> = similar, <b>N</b> = not similar, <b>B</b> = back. Progress is saved in this browser.</span>
+</div>
+<div class="bar">
+  Annotator: <input id="name" placeholder="your netid" size="12">
+  <button onclick="start()">Start / resume</button>
+  <span id="prog" class="muted"></span>
+  <button onclick="exportCsv()">Export CSV</button>
+</div>
+<svg id="chart" viewBox="0 0 860 420"></svg>
+<div class="bar">
+  <button class="yes" onclick="answer(1)">Similar (Y)</button>
+  <button class="no" onclick="answer(0)">Not similar (N)</button>
+  <button onclick="back()">Back (B)</button>
+  <span id="cur" class="lab"></span>
+</div>
+<p class="muted">When finished click <b>Export CSV</b> and put the file <code>labels_&lt;netid&gt;.csv</code> into <code>final/labelset/</code>.</p>
+<script>
+const TASKS = /*__TASKS__*/[];
+let name = "", labels = {}, pos = 0;
+function key() { return "testB_labels_" + name; }
+function save() { localStorage.setItem(key(), JSON.stringify(labels)); }
+function start() {
+  name = document.getElementById("name").value.trim();
+  if (!name) { alert("enter your netid"); return; }
+  labels = JSON.parse(localStorage.getItem(key()) || "{}");
+  pos = TASKS.findIndex(t => !(t.item in labels));
+  if (pos < 0) pos = TASKS.length - 1;
+  draw();
+}
+function answer(v) {
+  if (!name) { alert("click Start first"); return; }
+  labels[TASKS[pos].item] = v; save();
+  const nxt = TASKS.findIndex((t, i) => i > pos && !(t.item in labels));
+  pos = nxt >= 0 ? nxt : Math.min(pos + 1, TASKS.length - 1);
+  draw();
+}
+function back() { if (pos > 0) { pos--; draw(); } }
+function path(arr, x0, x1, y0, y1, lo, hi) {
+  return arr.map((v, i) => {
+    const x = x0 + (x1 - x0) * i / (arr.length - 1);
+    const y = y1 - (y1 - y0) * (v - lo) / (hi - lo);
+    return (i ? "L" : "M") + x.toFixed(1) + "," + y.toFixed(1);
+  }).join("");
+}
+function draw() {
+  const t = TASKS[pos], svg = document.getElementById("chart");
+  const all = t.q.concat(t.c);
+  let lo = Math.min(...all), hi = Math.max(...all);
+  const pad = (hi - lo) * 0.08 || 0.05; lo -= pad; hi += pad;
+  const X0 = 60, X1 = 840, Y0 = 20, Y1 = 390;
+  let g = "";
+  for (let k = 0; k <= 5; k++) {
+    const v = lo + (hi - lo) * k / 5, y = Y1 - (Y1 - Y0) * k / 5;
+    g += `<line x1="${X0}" x2="${X1}" y1="${y}" y2="${y}" stroke="#eee"/>` +
+         `<text x="${X0 - 8}" y="${y + 4}" font-size="12" text-anchor="end" fill="#666">${v.toFixed(2)}</text>`;
+  }
+  const y1 = Y1 - (Y1 - Y0) * (1 - lo) / (hi - lo);
+  g += `<line x1="${X0}" x2="${X1}" y1="${y1}" y2="${y1}" stroke="#bbb" stroke-dasharray="4 4"/>`;
+  g += `<path d="${path(t.q, X0, X1, Y0, Y1, lo, hi)}" fill="none" stroke="#111" stroke-width="3"/>`;
+  g += `<path d="${path(t.c, X0, X1, Y0, Y1, lo, hi)}" fill="none" stroke="#d84315" stroke-width="2"/>`;
+  g += `<text x="${X0 + 10}" y="${Y0 + 16}" font-size="13" fill="#111">— query</text>`;
+  g += `<text x="${X0 + 90}" y="${Y0 + 16}" font-size="13" fill="#d84315">— candidate</text>`;
+  svg.innerHTML = g;
+  const done = Object.keys(labels).length;
+  document.getElementById("prog").textContent = `${done} / ${TASKS.length} labelled`;
+  const cur = labels[t.item];
+  document.getElementById("cur").textContent =
+    `item ${pos + 1}/${TASKS.length}` + (cur === undefined ? "" : (cur ? "  (labelled: similar)" : "  (labelled: not similar)"));
+}
+function exportCsv() {
+  if (!name) { alert("click Start first"); return; }
+  const rows = ["item_id,label"].concat(Object.entries(labels).map(([k, v]) => k + "," + v));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([rows.join("\n") + "\n"], { type: "text/csv" }));
+  a.download = `labels_${name}.csv`; a.click();
+}
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  const k = e.key.toLowerCase();
+  if (k === "y") answer(1); else if (k === "n") answer(0); else if (k === "b") back();
+});
+</script>
+</body>
+</html>
