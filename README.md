@@ -19,7 +19,9 @@ trained contrastively (InfoNCE). The positive pairs are a window and a randomly 
 Ablations on M3: no time augmentation (no warp/zoom); embedding dim 16/64/128; path-only input (1 channel).
 
 ## Data (collected by us, not an ML dataset)
-* Daily forward-adjusted close prices of all listed A-shares, 2016-01 to 2025-11, from baostock (`01_download.py`).
+* Daily adjusted close prices of all 4,884 listed A-shares, 2016-01 to 2025-11: 2,618 from baostock (`01_download.py`)
+  and 2,266 from Yahoo Finance (`01b_download_yf.py`). Every Yahoo series passed a price-limit check
+  (`check_jumps.py`); series that failed were re-downloaded from baostock.
 * Split **by stock** (70/10/20, seed 441) **and by time**. Train and validation use only data up to 2023-12-31.
   The test set uses only held-out stocks, from 2024-01 onward (`02_build_windows.py`).
 * Windows are 60 trading days with stride 5, represented as log(p/p0) and resampled to 64 points.
@@ -37,10 +39,11 @@ Ablations on M3: no time augmentation (no warp/zoom); embedding dim 16/64/128; p
 ## Run
 ```
 python -m venv --system-site-packages .venv && .venv/Scripts/pip install baostock matplotlib scikit-learn scipy pyarrow torch
-.venv/Scripts/python 01_download.py --workers 6     # ~1 h, resumable
+.venv/Scripts/python 01b_download_yf.py              # fast; then: python check_jumps.py --delete-yahoo
+.venv/Scripts/python 01_download.py --workers 6     # baostock for the rest (resumable)
 bash run_all.sh                                      # windows, training, Test A, Test B set
 # both annotators: open labelset/label_tool.html, label, Export CSV -> labelset/labels_<netid>.csv
 .venv/Scripts/python eval_human.py --main cnn_d64
 .venv/Scripts/python demo.py --symbol 600519 --start 20250301 --end 20250530 --method cnn_d64
 ```
-Results (tables and figures) are written to `results/`.
+Results (tables and figures) are written to `results/`. Numbers and design notes for the report: `REPORT_NOTES.md`.
