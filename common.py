@@ -51,9 +51,13 @@ def fetch_hist_bs(bs_code, start_date, end_date, adjustflag="2"):
     rs = bs.query_history_k_data_plus(bs_code, "date,close,tradestatus",
                                       start_date=start_date, end_date=end_date,
                                       frequency="d", adjustflag=adjustflag)
+    if rs.error_code != "0":  # broken connection etc. -> let caller re-login & retry
+        raise RuntimeError(f"baostock error {rs.error_code}: {rs.error_msg}")
     rows = []
-    while (rs.error_code == "0") & rs.next():
+    while rs.next():
         rows.append(rs.get_row_data())
+    if rs.error_code != "0":
+        raise RuntimeError(f"baostock error {rs.error_code}: {rs.error_msg}")
     if not rows:
         return None
     df = pd.DataFrame(rows, columns=["date", "close", "tradestatus"])
