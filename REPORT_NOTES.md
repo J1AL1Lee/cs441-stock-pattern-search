@@ -95,7 +95,7 @@ human labelling rule. Figure: `results/fig_augment.png`.
 
 - **Significance** (`results/testA_significance.csv`; McNemar on Hit@10, Wilcoxon on reciprocal
   rank, bootstrap 95% CI of the Hit@10 difference):
-  - CNN vs rule / LR / MLP: p < 1e-11 on both tiers.
+  - CNN vs rule / LR: p < 1e-90 on both tiers. CNN vs MLP: p = 0.0005 (matched), 2e-12 (hard).
     - Hard Hit@10 difference vs MLP: +0.146, CI [+0.106, +0.186].
   - No-time-augmentation ablation: hard Hit@10 halves (0.608 → 0.308, p ≈ 1e-32).
     Time warping is the key ingredient.

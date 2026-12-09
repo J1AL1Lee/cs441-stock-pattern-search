@@ -10,13 +10,13 @@ $PY 02_build_windows.py
 $PY train_lr.py | tee results/train_lr.log
 
 # M2/M3 + ablations (CPU; run in parallel, 8 threads each)
-$PY train.py --arch cnn --tag cnn_d64   --epochs 40 --steps 300 --threads 8 > results/train_cnn_d64.log &
-$PY train.py --arch mlp --tag mlp_d64   --epochs 40 --steps 300 --threads 8 > results/train_mlp_d64.log &
-$PY train.py --arch cnn --tag cnn_notime --aug notime --epochs 40 --steps 300 --threads 8 > results/train_cnn_notime.log &
-$PY train.py --arch cnn --tag cnn_d16  --dim 16  --epochs 40 --steps 300 --threads 8 > results/train_cnn_d16.log &
+$PY train.py --arch cnn --tag cnn_d64   --epochs 30 --steps 300 --threads 5 > results/train_cnn_d64.log &
+$PY train.py --arch mlp --tag mlp_d64   --epochs 30 --steps 300 --threads 5 > results/train_mlp_d64.log &
+$PY train.py --arch cnn --tag cnn_notime --aug notime --epochs 30 --steps 300 --threads 5 > results/train_cnn_notime.log &
+$PY train.py --arch cnn --tag cnn_d16  --dim 16  --epochs 30 --steps 300 --threads 5 > results/train_cnn_d16.log &
 wait
-$PY train.py --arch cnn --tag cnn_d128 --dim 128 --epochs 40 --steps 300 --threads 8 > results/train_cnn_d128.log &
-$PY train.py --arch cnn --tag cnn_1ch  --in_ch 1 --epochs 40 --steps 300 --threads 8 > results/train_cnn_1ch.log &
+$PY train.py --arch cnn --tag cnn_d128 --dim 128 --epochs 30 --steps 300 --threads 5 > results/train_cnn_d128.log &
+$PY train.py --arch cnn --tag cnn_1ch  --in_ch 1 --epochs 30 --steps 300 --threads 5 > results/train_cnn_1ch.log &
 wait
 
 # Test A
