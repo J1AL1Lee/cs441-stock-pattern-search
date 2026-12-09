@@ -107,8 +107,16 @@ def fig_failures(method="cnn_d64", n=8):
     key = pd.read_csv(os.path.join(LS, "key.csv"))
     q = pd.read_csv(os.path.join(LS, "queries.csv")).set_index("query_id")
     labs = [pd.read_csv(f).set_index("item_id")["label"] for f in sorted(glob.glob(os.path.join(LS, "labels_*.csv")))]
-    sim = pd.concat(labs, axis=1).min(axis=1)  # similar only if all annotators agree
-    bad = key[(key.method == method) & key.item_id.map(sim).eq(0)].drop_duplicates("item_id").head(n)
+    L = pd.concat(labs, axis=1)
+    sim = L.min(axis=1)       # similar only if all annotators agree
+    n_yes = L.sum(axis=1)     # 0 = every annotator rejected it
+    bad = key[(key.method == method) & key.item_id.map(sim).eq(0)].drop_duplicates("item_id").copy()
+    bad["shape"] = bad.query_id.map(q["shape_class"])
+    bad["n_yes"] = bad.item_id.map(n_yes)
+    # spread over shape classes: unanimous rejections and top ranks first, then round-robin
+    bad = bad.sort_values(["n_yes", "rank", "query_id"])
+    bad["k"] = bad.groupby("shape").cumcount()
+    bad = bad.sort_values(["k", "shape"]).head(n)
     te = Split("test")
     fig, axes = plt.subplots(2, (n + 1) // 2, figsize=(3 * ((n + 1) // 2), 5), squeeze=False)
     for ax, r in zip(axes.flat, bad.itertuples()):

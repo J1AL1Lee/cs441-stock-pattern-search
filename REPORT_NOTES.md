@@ -108,62 +108,107 @@ human labelling rule. Figure: `results/fig_augment.png`.
   parameters lie outside the training ranges. Test B is the real test of human-perceived similarity.
 
 ## 6. Test B: blind human labels (the data we collected)
-**STATUS: PRELIMINARY, one annotator (jialili3).** Re-run `python eval_human.py --main cnn_d64`
-once Zixuan's `labels_<netid>.csv` is in `labelset/`. That adds Cohen's κ and the
-"both annotators say similar" final label.
+**Final: two independent annotators (jialili3, zixuan55).** Both labelled all 485 items
+separately in `labelset/label_tool.html` and did not discuss individual items.
+Run `python eval_human.py --main cnn_d64`; the log is `results/testB.log`.
 
 - **Queries:** 30 windows from test stocks, 6 per shape class (uptrend, downtrend, V,
   inverted-V, sideways). They were chosen by a fixed rule (`make_labelset.py: shape_class`) and
   random sampling, before looking at any model output.
 - Each method's top-5 *stocks* (best window per stock) gives 600 retrieved pairs, which reduce to
-  **485 unique items**, shuffled. The method and stock were hidden in `labelset/label_tool.html`.
+  **485 unique items**, shuffled. The method and stock were hidden from the annotators.
 - **Labelling rule, fixed in advance:** label "similar" only if all three hold:
   1. same overall direction;
   2. main peaks and troughs within about 1/10 of the window;
   3. move sizes within about 2×.
-- 440 of 485 items (90.7%) were labelled similar, so there is a ceiling effect: with about 78k
-  candidate windows, every method's top-5 usually looks similar.
+- **Final label = similar only if both annotators say similar** (fixed in `eval_human.py --merge both`
+  before the second annotator's labels arrived).
 
-| method | P@5 (human, blind) | 95% bootstrap CI |
+### Inter-annotator agreement
+| | zixuan55: not similar | zixuan55: similar |
 |---|---|---|
-| Rule (prototype) | **0.960** | [0.907, 1.000] |
-| LogReg (pairwise) | **0.960** | [0.920, 0.993] |
-| MLP + InfoNCE | 0.913 | [0.860, 0.960] |
-| CNN + InfoNCE | 0.853 | [0.753, 0.933] |
+| **jialili3: not similar** | 45 | **0** |
+| **jialili3: similar** | 278 | 162 |
 
-- **Paired comparison** (per query; CNN minus other):
-  - vs rule: −0.107, CI [−0.213, −0.013], Wilcoxon p = 0.15. CNN better on 3 queries,
-    tied on 18, worse on 9 (sign test p ≈ 0.15).
-  - vs LR: −0.107, CI [−0.207, −0.020], p = 0.10.
-  - vs MLP: −0.060, CI [−0.160, +0.027], p = 0.52.
-  - The bootstrap CI excludes 0 for rule and LR, but the rank tests are not significant at 0.05:
-    with 18 of 30 ties, there is little power. Report as **"no evidence the CNN is better; weak
-    evidence it is slightly worse"**.
-- **By shape** (`results/testB_by_shape.csv`): every method scores 1.0 on uptrends. The CNN loses
-  mostly on **sideways** (0.67 vs 0.80 rule), **V** (0.80 vs 1.0) and **downtrend** (0.83 vs 1.0).
-- **Failure cases** (`results/testB_failures_cnn_d64.png`, compare `testB_failures_rule.png`):
-  1. Turning points displaced in time: the V's trough is shifted by about a quarter of the window.
-     The CNN was trained to *ignore* time warps and shifts, so it also tolerates displacements a
-     person rejects.
-  2. Amplitude or level mismatch, e.g. a downtrend matched to an up-then-down path.
-     Sideways windows have tiny amplitude, so jitter-scale differences dominate.
+- Raw agreement 0.427, **Cohen's κ = 0.098** (`results/testB_agreement.txt`). By the usual
+  scale this is only "slight" agreement.
+- **But the disagreement has a clear structure.** Every item the strict annotator called similar
+  (162) the lenient annotator also called similar. There are 0 items the other way.
+  - The annotators did not disagree at random. They applied the same rule at **different
+    thresholds**: jialili3 said similar for 90.7% of items, zixuan55 for 33.4%.
+  - κ penalises such a difference in base rate heavily (the kappa "prevalence/bias paradox").
+  - Report κ honestly. Explain that the three-part rule ("about 1/10", "about 2×") still leaves room
+    for personal strictness. With calibration examples shown first, agreement would be higher.
+- Because the "both" merge equals the strict annotator's labels, the final P@5 equals zixuan55's.
+  The lenient annotator's labels are kept as a sensitivity check (next table).
+
+### Results
+| method | **P@5 final (both)** | 95% bootstrap CI | P@5 jialili3 (lenient) | P@5 zixuan55 (strict) |
+|---|---|---|---|---|
+| Rule (prototype) | **0.547** | [0.413, 0.680] | 0.960 | 0.547 |
+| LogReg (pairwise) | 0.360 | [0.253, 0.473] | 0.960 | 0.360 |
+| MLP + InfoNCE | 0.340 | [0.227, 0.460] | 0.913 | 0.340 |
+| CNN + InfoNCE | 0.273 | [0.167, 0.387] | 0.853 | 0.273 |
+
+- **The method ranking is the same for both annotators:** rule ≥ LR > MLP > CNN.
+  - The lenient annotator hits a ceiling (85–96%), so the methods differ little there.
+  - The strict annotator separates them clearly.
+- **Paired comparison on the final labels** (per query, n = 30; CNN minus other;
+  `results/testB_significance.csv`):
+  - **vs rule: −0.273**, CI [−0.387, −0.167], **Wilcoxon p = 0.0003**. CNN better on 1 query,
+    tied on 11, worse on 18.
+  - vs LR: −0.087, CI [−0.173, −0.000], p = 0.06 (7 better / 10 tie / 13 worse).
+  - vs MLP: −0.067, CI [−0.140, +0.007], p = 0.17 (3 / 17 / 10).
+  - Lenient annotator only (sensitivity): CNN − rule = −0.107, CI [−0.213, −0.013],
+    p = 0.15. The direction is the same, but it is not significant because of the ceiling.
+- **Statement for the report:** "On human-judged top-5 similarity, the CNN is significantly worse
+  than the rule baseline (p < 0.001). It is not significantly different from LR or MLP."
+- **By shape** (final labels, `results/testB_by_shape.csv`):
+
+  | shape | CNN | LR | MLP | rule |
+  |---|---|---|---|---|
+  | uptrend | 0.600 | 0.733 | 0.700 | 0.933 |
+  | V | 0.367 | 0.400 | 0.500 | 0.667 |
+  | inverted-V | 0.267 | 0.300 | 0.300 | 0.433 |
+  | downtrend | 0.100 | 0.200 | 0.167 | 0.600 |
+  | sideways | 0.033 | 0.167 | 0.033 | 0.100 |
+
+  - Sideways windows are hard for every method: they have tiny amplitude, so noise dominates the
+    shape.
+  - The CNN's largest gap to the rule is on downtrends (0.10 vs 0.60).
+- **Failure cases** (`results/testB_failures_cnn_d64.png`, compare `testB_failures_rule.png`;
+  one per shape class, unanimous rejections first):
+  1. **Turning points displaced in time.** For example, a V whose trough comes about 10–15% of the
+     window earlier, or a downtrend whose bounce comes at a different time. The CNN was trained to *ignore* time
+     warps and shifts, so it also tolerates displacements a person rejects.
+  2. **Amplitude mismatch.** For example, an inverted-V candidate that rises less than half as much (+22% vs +58%), or a
+     downtrend that falls twice as far (−27% vs −15%). Amplitude scaling (0.8–1.25×) was one of the
+     training invariances.
+  3. The rule's rejected pairs are mostly *close* misses that only the strict annotator rejected.
+     The CNN's are visibly different.
+- **Caveat:** the labelling rule ("peaks within 1/10, moves within 2×") is close to what the rule
+  score measures directly: Pearson correlation plus RMSE on the *aligned, unscaled* path. Test B
+  therefore measures the kind of similarity the rule baseline was designed for. That is a fair
+  definition of what users of the app want, but it is not neutral between the methods.
 
 ### Main conclusion (Test A + Test B together)
 - The learned CNN embedding is far better at the *objective* task of finding a distorted copy of
   a pattern:
   - matched Hit@10: 0.994 vs 0.262 (rule);
   - hard Hit@10: 0.608 vs 0.000.
-  - It is also about 5 s for the whole market.
-- On *human-judged* top-5 similarity, the simple rule is as good or slightly better
-  (P@5 0.96 vs 0.85).
-- The invariances we built into the augmentation (time warp, zoom, amplitude) make the model
-  robust, but they are partly *looser* than human judgement.
+  - It searches the whole market in about 5 s.
+- On *human-judged* top-5 similarity, the simple rule is **significantly better**
+  (strict final labels: P@5 0.55 vs 0.27, p < 0.001). With lenient labels the gap shrinks
+  (0.96 vs 0.85, n.s.) but keeps the same direction.
+- The invariances we built into the augmentation (time warp, zoom, amplitude scale) make the model
+  robust, but they are *looser* than human judgement. People care about exact timing and size;
+  the model was taught not to.
 - **Recommendation for the app:** use the CNN for recall, since it is robust to speed and
   amplitude changes and finds patterns the rule misses entirely. Then re-rank the top candidates
-  with a tightness score, or train with human-labelled pairs.
+  with a tightness score such as the rule score, or train with human-labelled pairs.
   This is future work, not tuned on the test set.
-- This matches the proposal's goal of testing whether learning beats fixed rules. The answer:
-  learning wins on robustness, not on visual tightness at the top-5.
+- This answers the proposal's question of whether learning beats fixed rules. Learning wins on
+  robustness. It loses on visual tightness at the top-5, which is what a user sees first.
 
 ## 7. Deviations from the proposal (explain briefly)
 - Query length 20–80 days → all windows are resampled to 64 points, so any query length works.
@@ -182,8 +227,12 @@ once Zixuan's `labels_<netid>.csv` is in `labelset/`. That adds Cohen's κ and t
 ## 8. Limitations / future work
 - Validation saturates on matched copies, so model selection is weak. A harder validation task or
   human-labelled validation pairs would help.
-- Test A is synthetic. Human similarity may weight amplitude more than the augmentation assumes.
-  A natural next step is a hybrid: CNN recall followed by a rule or learned re-rank on amplitude.
+- Test A is synthetic. Test B shows that people weight timing and amplitude more than the
+  augmentation assumes. A natural next step is a hybrid: CNN recall followed by a re-rank on
+  timing and amplitude, either the rule score or a model learned from labels.
+- Test B has only two annotators, and κ is low (0.10) because they differ in strictness.
+  A calibration round with worked examples and more annotators would make the human labels more
+  reliable.
 - Some Yahoo series may still contain small errors below the price-limit threshold.
 - Only daily close prices are used: no volume, no intraday data.
 
