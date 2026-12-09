@@ -24,6 +24,7 @@ GAP_DAYS = 20        # calendar-day gap that breaks a segment (long suspension)
 CTX_PRE = 5          # max backward shift used by augmentation
 CTX_POST = int(np.ceil(WIN * 1.4)) + 5  # max stretched length + shift
 MIN_STD = 1e-3       # drop flat windows (std of daily log return)
+MAX_JUMP = 0.25      # |daily log return| above every A-share price limit
 
 
 def main():
@@ -51,7 +52,8 @@ def main():
                 continue
             d = (df["date"].values.astype("datetime64[D]").astype(np.int64)).astype(np.int32)
             lp = np.log(df["close"].values.astype(np.float64))
-            breaks = np.where(np.diff(d) > GAP_DAYS)[0] + 1
+            # break at long suspensions and at implausible jumps (bad prints / IPO days)
+            breaks = np.where((np.diff(d) > GAP_DAYS) | (np.abs(np.diff(lp)) > MAX_JUMP))[0] + 1
             for a, b in zip(np.r_[0, breaks], np.r_[breaks, len(d)]):
                 if b - a < WIN:
                     continue
