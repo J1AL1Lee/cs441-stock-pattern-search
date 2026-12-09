@@ -12,7 +12,7 @@ $PY train_lr.py | tee results/train_lr.log
 # M2/M3 + ablations (CPU; run in parallel, 8 threads each)
 $PY train.py --arch cnn --tag cnn_d64   --epochs 40 --steps 300 --threads 8 > results/train_cnn_d64.log &
 $PY train.py --arch mlp --tag mlp_d64   --epochs 40 --steps 300 --threads 8 > results/train_mlp_d64.log &
-$PY train.py --arch cnn --tag cnn_nostretch --aug nostretch --epochs 40 --steps 300 --threads 8 > results/train_cnn_nostretch.log &
+$PY train.py --arch cnn --tag cnn_notime --aug notime --epochs 40 --steps 300 --threads 8 > results/train_cnn_notime.log &
 $PY train.py --arch cnn --tag cnn_d16  --dim 16  --epochs 40 --steps 300 --threads 8 > results/train_cnn_d16.log &
 wait
 $PY train.py --arch cnn --tag cnn_d128 --dim 128 --epochs 40 --steps 300 --threads 8 > results/train_cnn_d128.log &
@@ -20,7 +20,7 @@ $PY train.py --arch cnn --tag cnn_1ch  --in_ch 1 --epochs 40 --steps 300 --threa
 wait
 
 # Test A
-$PY eval_auto.py --methods rule logreg mlp_d64 cnn_d64 cnn_nostretch cnn_d16 cnn_d128 cnn_1ch \
+$PY eval_auto.py --methods rule logreg mlp_d64 cnn_d64 cnn_notime cnn_d16 cnn_d128 cnn_1ch \
     --main cnn_d64 | tee results/testA.log
 
 # Test B labelling set (then both annotators label labelset/label_tool.html)

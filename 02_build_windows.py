@@ -22,7 +22,7 @@ from common import RAW_DIR, DATA_DIR, TRAIN_END, TEST_START, WIN, SEED
 STRIDE = 5
 GAP_DAYS = 20        # calendar-day gap that breaks a segment (long suspension)
 CTX_PRE = 5          # max backward shift used by augmentation
-CTX_POST = int(np.ceil(WIN * 1.4)) + 5  # max stretched length + shift
+CTX_POST = int(np.ceil(WIN * 1.2)) + 5  # max zoomed length + shift
 MIN_STD = 1e-3       # drop flat windows (std of daily log return)
 MAX_JUMP = 0.25      # |daily log return| above every A-share price limit
 

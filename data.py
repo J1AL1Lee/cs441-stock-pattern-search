@@ -5,13 +5,24 @@ import numpy as np
 
 from common import DATA_DIR, WIN, RES
 
-# ---- augmentation presets: lists of intervals are sampled as a union -----
-TRAIN_AUG = dict(stretch=[(0.85, 1.15)], amp=[(0.80, 1.25)], noise=(0.0, 0.005), shift=3)
-NOSTRETCH_AUG = dict(stretch=[(1.0, 1.0)], amp=[(0.80, 1.25)], noise=(0.0, 0.005), shift=3)
+# ---- augmentation presets ("similar" copies) -------------------------------
+# crop : length of the real price segment used, as a multiple of WIN (zoom in/out),
+#        centred on the original window
+# warp : |c| of the smooth monotone time warp u -> u + c*sin(pi u) + d*sin(2 pi u)
+#        (one part runs faster, another slower; a mid-window turning point moves by
+#        <= c of the window, so TRAIN keeps it within the 1/10 used by the human rule)
+# amp  : amplitude scale of the log path; noise: per-point jitter added to the path,
+#        as a fraction of the window's own daily volatility (does not accumulate
+#        into a trend); shift: start offset in days.
+# Lists of intervals are sampled as a union (HARD lies strictly outside TRAIN).
+TRAIN_AUG = dict(crop=[(0.90, 1.10)], warp=[(0.0, 0.10)], warp2=0.03,
+                 amp=[(0.80, 1.25)], noise=(0.0, 0.5), shift=2)
+NOTIME_AUG = dict(crop=[(1.0, 1.0)], warp=[(0.0, 0.0)], warp2=0.0,
+                  amp=[(0.80, 1.25)], noise=(0.0, 0.5), shift=2)
 MATCHED = TRAIN_AUG
-HARD = dict(stretch=[(0.70, 0.85), (1.15, 1.40)], amp=[(0.60, 0.80), (1.25, 1.60)],
-            noise=(0.005, 0.010), shift=5)
-PRESETS = {"train": TRAIN_AUG, "nostretch": NOSTRETCH_AUG, "matched": MATCHED, "hard": HARD}
+HARD = dict(crop=[(0.85, 0.90), (1.10, 1.15)], warp=[(0.10, 0.15)], warp2=0.03,
+            amp=[(0.65, 0.80), (1.25, 1.55)], noise=(0.5, 1.0), shift=3)
+PRESETS = {"train": TRAIN_AUG, "notime": NOTIME_AUG, "matched": MATCHED, "hard": HARD}
 
 
 def _sample_union(rng, intervals, n, log=False):
@@ -51,20 +62,23 @@ class Split:
         p = PRESETS[preset] if isinstance(preset, str) else preset
         starts = np.asarray(starts)
         n = len(starts)
-        k = _sample_union(rng, p["stretch"], n)
-        L = WIN * k
+        L = WIN * _sample_union(rng, p["crop"], n)
         shift = rng.integers(-p["shift"], p["shift"] + 1, n)
         seg = self.seg_id[starts]
         lo, hi = self.seg_lo[seg], self.seg_hi[seg]
-        s0 = np.clip(starts + shift, lo, np.maximum(lo, hi - np.ceil(L).astype(np.int64)))
+        s0 = np.round(starts + (WIN - L) / 2).astype(np.int64) + shift  # centred zoom
+        s0 = np.clip(s0, lo, np.maximum(lo, hi - np.ceil(L).astype(np.int64)))
         L = np.minimum(L, hi - s0)  # never read past the segment
-        pos = s0[:, None] + np.linspace(0, 1, RES)[None, :] * (L - 1)[:, None]
-        x = self._interp(pos)
+        u = np.linspace(0, 1, RES)[None, :]
+        c = _sample_union(rng, p["warp"], n) * rng.choice([-1, 1], n)
+        d = rng.uniform(-p["warp2"], p["warp2"], n) if p["warp2"] > 0 else np.zeros(n)
+        uw = u + c[:, None] * np.sin(np.pi * u) + d[:, None] * np.sin(2 * np.pi * u)
+        x = self._interp(s0[:, None] + uw * (L - 1)[:, None])
         x = x - x[:, :1]
         x = x * _sample_union(rng, p["amp"], n, log=True)[:, None]
-        sig = rng.uniform(*p["noise"], n) * np.sqrt(L / (RES - 1))
-        eps = rng.standard_normal((n, RES - 1)) * sig[:, None]
-        x[:, 1:] += np.cumsum(eps, axis=1)
+        vol = np.diff(x, axis=1).std(1)
+        sig = rng.uniform(*p["noise"], n) * vol
+        x[:, 1:] += rng.standard_normal((n, RES - 1)) * sig[:, None]
         return x.astype(np.float32)
 
 

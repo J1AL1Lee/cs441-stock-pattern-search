@@ -3,7 +3,7 @@
 
     python train.py --arch cnn --tag cnn_d64
     python train.py --arch mlp --tag mlp_d64
-    python train.py --arch cnn --aug nostretch --tag cnn_nostretch
+    python train.py --arch cnn --aug notime --tag cnn_notime
 """
 import os
 import time
@@ -42,7 +42,7 @@ def main():
     ap.add_argument("--arch", default="cnn", choices=["cnn", "mlp"])
     ap.add_argument("--dim", type=int, default=64)
     ap.add_argument("--in_ch", type=int, default=2, choices=[1, 2])
-    ap.add_argument("--aug", default="train", choices=["train", "nostretch"])
+    ap.add_argument("--aug", default="train", choices=["train", "notime"])
     ap.add_argument("--epochs", type=int, default=20)
     ap.add_argument("--steps", type=int, default=200)
     ap.add_argument("--bs", type=int, default=512)

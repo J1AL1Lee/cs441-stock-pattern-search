@@ -17,7 +17,7 @@ from methods import row_features, FEAT_NAMES, LRScorer
 from evaluate import hidden_copy_ranks, summarize
 
 N = 20000
-HARD_FRAC = float(os.environ.get("HARD_FRAC", 0.2))
+HARD_FRAC = float(os.environ.get("HARD_FRAC", 0.0))  # chosen on validation, see results/lr_sweep.csv
 HARD_TOPK = int(os.environ.get("HARD_TOPK", 200))
 
 

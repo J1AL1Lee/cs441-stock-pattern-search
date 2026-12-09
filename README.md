@@ -6,8 +6,8 @@ a rule-based tool that ranks stocks by Pearson correlation plus normalised RMSE 
 ## Problem
 Given a query price window (a stock and a date range), retrieve the windows from other stocks whose
 charts a person would call *similar*. We learn an embedding of 60-day windows with a 1-D CNN
-trained contrastively (InfoNCE). The positive pairs are a window and a randomly *stretched in time,
-scaled in amplitude, shifted and noised* copy of the same window. We compare it with:
+trained contrastively (InfoNCE). The positive pairs are a window and a randomly *time-warped
+(one part faster, another slower), zoomed (±10% span), amplitude-scaled, shifted and noised* copy of the same window. We compare it with:
 
 | id | method | file |
 |---|---|---|
@@ -16,7 +16,7 @@ scaled in amplitude, shifted and noised* copy of the same window. We compare it 
 | M2 | MLP encoder, same contrastive training | `train.py --arch mlp` |
 | M3 | **1-D CNN encoder** (main) | `train.py --arch cnn` |
 
-Ablations on M3: no time-stretch augmentation; embedding dim 16/64/128; path-only input (1 channel).
+Ablations on M3: no time augmentation (no warp/zoom); embedding dim 16/64/128; path-only input (1 channel).
 
 ## Data (collected by us, not an ML dataset)
 * Daily forward-adjusted close prices of all listed A-shares, 2016-01 to 2025-11, from baostock (`01_download.py`).
