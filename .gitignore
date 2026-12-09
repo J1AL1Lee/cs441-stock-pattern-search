@@ -1,7 +1,7 @@
 .venv/
 data/raw/
 data/*.npz
-checkpoints/*.pt
+
 __pycache__/
 .ipynb_checkpoints/
 *.log
