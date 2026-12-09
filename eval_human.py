@@ -97,5 +97,34 @@ def main():
     fig.tight_layout(); fig.savefig(os.path.join(RES_DIR, "testB_p5.png"), dpi=150)
 
 
+
+def fig_failures(method="cnn_d64", n=8):
+    """Pairs retrieved by `method` that the annotators labelled NOT similar."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from data import Split
+    key = pd.read_csv(os.path.join(LS, "key.csv"))
+    q = pd.read_csv(os.path.join(LS, "queries.csv")).set_index("query_id")
+    labs = [pd.read_csv(f).set_index("item_id")["label"] for f in sorted(glob.glob(os.path.join(LS, "labels_*.csv")))]
+    sim = pd.concat(labs, axis=1).min(axis=1)  # similar only if all annotators agree
+    bad = key[(key.method == method) & key.item_id.map(sim).eq(0)].drop_duplicates("item_id").head(n)
+    te = Split("test")
+    fig, axes = plt.subplots(2, (n + 1) // 2, figsize=(3 * ((n + 1) // 2), 5), squeeze=False)
+    for ax, r in zip(axes.flat, bad.itertuples()):
+        qs = int(q.loc[r.query_id, "start_row"])
+        ax.plot(np.exp(te.canonical([qs])[0]), "k", lw=2)
+        ax.plot(np.exp(te.canonical([r.cand_row])[0]), color="#d84315", lw=1.3)
+        ax.set_title(f"{q.loc[r.query_id, 'shape_class']}, rank {r.rank}", fontsize=8)
+        ax.set_xticks([]); ax.tick_params(labelsize=6); ax.grid(alpha=.3)
+    for ax in list(axes.flat)[len(bad):]:
+        ax.axis("off")
+    fig.suptitle(f"{method}: retrieved pairs labelled NOT similar (black = query)")
+    fig.tight_layout(); fig.savefig(os.path.join(RES_DIR, f"testB_failures_{method}.png"), dpi=140)
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     main()
+    fig_failures("cnn_d64")
+    fig_failures("rule")

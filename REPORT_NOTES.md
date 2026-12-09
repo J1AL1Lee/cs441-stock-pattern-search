@@ -107,26 +107,63 @@ human labelling rule. Figure: `results/fig_augment.png`.
   so it favours the learned models. The hard tier partly addresses this because all its
   parameters lie outside the training ranges. Test B is the real test of human-perceived similarity.
 
-## 6. Test B: blind human labels (the data we collected) — TO BE FILLED IN
+## 6. Test B: blind human labels (the data we collected)
+**STATUS: PRELIMINARY, one annotator (jialili3).** Re-run `python eval_human.py --main cnn_d64`
+once Zixuan's `labels_<netid>.csv` is in `labelset/`. That adds Cohen's κ and the
+"both annotators say similar" final label.
+
 - **Queries:** 30 windows from test stocks, 6 per shape class (uptrend, downtrend, V,
   inverted-V, sideways). They were chosen by a fixed rule (`make_labelset.py: shape_class`) and
   random sampling, before looking at any model output.
 - Each method's top-5 *stocks* (best window per stock) gives 600 retrieved pairs, which reduce to
-  **485 unique items**, shuffled. The method and stock are hidden in `labelset/label_tool.html`.
+  **485 unique items**, shuffled. The method and stock were hidden in `labelset/label_tool.html`.
 - **Labelling rule, fixed in advance:** label "similar" only if all three hold:
   1. same overall direction;
   2. main peaks and troughs within about 1/10 of the window;
   3. move sizes within about 2×.
-- **Two annotators label independently.** Report Cohen's κ, P@5 per method with bootstrap CI,
-  Wilcoxon vs CNN (paired over the 30 queries), and P@5 by shape class.
-  Final label = both say similar; per-annotator P@5 is also reported.
-- `python eval_human.py --main cnn_d64` writes `results/testB_*.csv` and `testB_p5.png`.
-- **What to expect (qualitative, from `results/fig_retrieval_*.png` and the demo):** the rule
-  baseline returns tight, same-amplitude overlays. The CNN returns charts with the same shape but
-  often larger amplitude, because it was trained to be partly amplitude-invariant. Test B will show
-  whether humans (with the ≤2× size rule) prefer one or the other. **Either outcome is a valid,
-  reportable result:** "recovering a distorted copy" and "looking similar to a person" are
-  different objectives.
+- 440 of 485 items (90.7%) were labelled similar, so there is a ceiling effect: with about 78k
+  candidate windows, every method's top-5 usually looks similar.
+
+| method | P@5 (human, blind) | 95% bootstrap CI |
+|---|---|---|
+| Rule (prototype) | **0.960** | [0.907, 1.000] |
+| LogReg (pairwise) | **0.960** | [0.920, 0.993] |
+| MLP + InfoNCE | 0.913 | [0.860, 0.960] |
+| CNN + InfoNCE | 0.853 | [0.753, 0.933] |
+
+- **Paired comparison** (per query; CNN minus other):
+  - vs rule: −0.107, CI [−0.213, −0.013], Wilcoxon p = 0.15. CNN better on 3 queries,
+    tied on 18, worse on 9 (sign test p ≈ 0.15).
+  - vs LR: −0.107, CI [−0.207, −0.020], p = 0.10.
+  - vs MLP: −0.060, CI [−0.160, +0.027], p = 0.52.
+  - The bootstrap CI excludes 0 for rule and LR, but the rank tests are not significant at 0.05:
+    with 18 of 30 ties, there is little power. Report as **"no evidence the CNN is better; weak
+    evidence it is slightly worse"**.
+- **By shape** (`results/testB_by_shape.csv`): every method scores 1.0 on uptrends. The CNN loses
+  mostly on **sideways** (0.67 vs 0.80 rule), **V** (0.80 vs 1.0) and **downtrend** (0.83 vs 1.0).
+- **Failure cases** (`results/testB_failures_cnn_d64.png`, compare `testB_failures_rule.png`):
+  1. Turning points displaced in time: the V's trough is shifted by about a quarter of the window.
+     The CNN was trained to *ignore* time warps and shifts, so it also tolerates displacements a
+     person rejects.
+  2. Amplitude or level mismatch, e.g. a downtrend matched to an up-then-down path.
+     Sideways windows have tiny amplitude, so jitter-scale differences dominate.
+
+### Main conclusion (Test A + Test B together)
+- The learned CNN embedding is far better at the *objective* task of finding a distorted copy of
+  a pattern:
+  - matched Hit@10: 0.994 vs 0.262 (rule);
+  - hard Hit@10: 0.608 vs 0.000.
+  - It is also about 5 s for the whole market.
+- On *human-judged* top-5 similarity, the simple rule is as good or slightly better
+  (P@5 0.96 vs 0.85).
+- The invariances we built into the augmentation (time warp, zoom, amplitude) make the model
+  robust, but they are partly *looser* than human judgement.
+- **Recommendation for the app:** use the CNN for recall, since it is robust to speed and
+  amplitude changes and finds patterns the rule misses entirely. Then re-rank the top candidates
+  with a tightness score, or train with human-labelled pairs.
+  This is future work, not tuned on the test set.
+- This matches the proposal's goal of testing whether learning beats fixed rules. The answer:
+  learning wins on robustness, not on visual tightness at the top-5.
 
 ## 7. Deviations from the proposal (explain briefly)
 - Query length 20–80 days → all windows are resampled to 64 points, so any query length works.
@@ -157,7 +194,8 @@ human labelling rule. Figure: `results/fig_augment.png`.
 | `results/fig_retrieval_0.png`, `_1.png` | top-5 per method for the same query (output example) |
 | `results/testA_hitk.png` | main quantitative result |
 | `results/demo_600519_*` | application demo |
-| `results/testB_p5.png` | after labelling |
+| `results/testB_p5.png` | human evaluation result |
+| `results/testB_failures_cnn_d64.png` | failure cases (conclusion slide) |
 
 ## 10. Code
 Local git repository in `final/`; see `README.md` for how to run it.
